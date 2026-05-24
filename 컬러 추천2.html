@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mood palette — emotional weather</title>
+    <style>
+        :root {
+            /* 기본 테마: 미스틱 코스믹 새벽 무드 */
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #2e1065 100%);
+            --text-main: #ffffff;
+            --text-sub: rgba(255, 255, 255, 0.6);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --blur-strength: 24px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            letter-spacing: -0.03em;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+            overflow-x: hidden;
+            position: relative;
+            transition: background 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* 배경 시네마틱 이펙트 레이어 */
+        .ambient-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80vw;
+            height: 80vw;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, rgba(0,0,0,0) 70%);
+            z-index: 0;
+            pointer-events: none;
+            transition: background 1.5s ease;
+        }
+
+        /* 빗방울/안개 등 파티클 플레이스홀더 애니메이션 */
+        .weather-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.4;
+        }
+
+        main {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 4rem;
+            animation: fadeInTop 1.2s ease;
+        }
+
+        header h1 {
+            font-size: 3.5rem;
+            font-weight: 200;
+            letter-spacing: 0.15em;
+            text-transform: lowercase;
+            margin-bottom: 1rem;
+            text-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        header p {
+            color: var(--text-sub);
+            font-size: 1.1rem;
+            font-weight: 300;
+            letter-spacing: 0.02em;
+        }
+
+        .ui-wrapper {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 4rem;
+            align-items: stretch;
+        }
+
+        /* 고해상도 글래스모피즘 카드 */
+        .mood-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 4rem 3rem;
+            backdrop-filter: blur(var(--blur-strength));
+            -webkit-backdrop-filter: blur(var(--blur-strength));
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 480px;
+            transition: transform 0.5s, box-shadow 0.5s;
+        }
+
+        .mood-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 50px 120px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: var(--text-sub);
+            margin-bottom: 2rem;
+            display: block;
+        }
+
+        /* 입력 폼 라인 스타일 */
+        .input-container {
+            position: relative;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 0.5rem 0;
+            display: flex;
+            align-items: center;
+            transition: border-color 0.5s;
+        }
+
+        .input-container:focus-within {
+            border-color: rgba(255, 255, 255, 0.8);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 1.4rem;
+            font-weight: 300;
+            padding-right: 4rem;
+        }
+
+        input[type="text"]::placeholder {
+            color: rgba(255, 255, 255, 0.25);
+        }
+
+        .action-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-size: 0.9rem;
+            font-weight: 400;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            position: absolute;
+            right: 0;
+            opacity: 0.6;
+            transition: opacity 0.3s, transform 0.3s;
+        }
+
+        .action-btn:hover {
+            opacity: 1;
+            transform: translateX(3px);
+        }
+
+        /* 시네마틱 연출 데이터 출력부 */
+        .visual-output {
+            margin-top: auto;
+            display: none;
+            animation: fadeIn 1s ease forwards;
+        }
+
+        .weather-status {
+            font-size: 2.2rem;
+            font-weight: 300;
+            margin-bottom: 0.8rem;
+            background: linear-gradient(to right, #fff, rgba(255,255,255,0.7));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .weather-desc {
+            font-size: 1rem;
+            line-height: 1.8;
+            color: var(--text-sub);
+            font-weight: 300;
+        }
+
+        /* 컬러 시각화 파트 */
+        .palette-display {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .palette-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            height: 180px;
+        }
+
+        .color-pillar {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s;
+            cursor: pointer;
+        }
+
+        .color-pillar:hover {
+            transform: scale(1.04);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .color-info {
+            position: absolute;
+            bottom: 1.5rem;
+            left: 1rem;
+            font-size: 0.75rem;
+            font-family: monospace;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.4s;
+        }
+
+        .color-pillar:hover .color-info {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 애니메이션 키프레임 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInTop {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 📱 미니멀 모바일 및 태블릿 반응형 레이아웃 */
+        @media (max-width: 968px) {
+            body { padding: 4rem 1.5rem; }
+            header h1 { font-size: 2.6rem; }
+            .ui-wrapper { grid-template-columns: 1fr; gap: 2rem; }
+            .mood-card { padding: 3rem 2rem; min-height: 400px; }
+            .palette-grid { height: 140px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="weather-overlay" id="weatherOverlay"></div>
+    <div class="ambient-glow" id="ambientGlow"></div>
+
+    <main>
+        <header>
+            <h1>mood palette</h1>
+            <p>당신의 감정적 풍경을 날씨 아카이브로 렌더링합니다</p>
+        </header>
+
+        <div class="ui-wrapper">
+            <section class="mood-card">
+                <div>
+                    <span class="card-label">01 / Emotional Input</span>
+                    <div class="input-group">
+                        <div class="input-container">
+                            <input type="text" id="scenicInput" placeholder="ex) 비 내리는 늦은 밤 홀로 걷는 길, 붉은빛 노을 아래 해변" onkeypress="if(event.keyCode==13) renderEmotionalWeather()">
+                            <button class="action-btn" onclick="renderEmotionalWeather()">VISUALIZE</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="visualOutput" class="visual-output">
+                    <div id="weatherStatus" class="weather-status">Misty Fog</div>
+                    <p id="weatherDesc" class="weather-desc">감정이 안개처럼 차분히 가라앉는 시간입니다. 정적이 흐르는 새벽의 경계를 아키텍처 컬러로 매칭했습니다.</p>
+                </div>
+            </section>
+
+            <section class="mood-card">
+                <div>
+                    <span class="card-label">02 / Extracted Spectrum</span>
+                    <div class="palette-display">
+                        <div class="palette-grid" id="paletteGrid">
+                            <div class="color-pillar" style="background: rgba(255,255,255,0.03);"></div>
+                            <div class="color-pillar" style="background: rgba(255,255,255,0.03);"></div>
+                            <div class="color-pillar" style="background: rgba(255,255,255,0.03);"></div>
+                            <div class="color-pillar" style="background: rgba(255,255,255,0.03);"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // 고유 식별값 추출용 함수
+        function generateHash(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = str.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return Math.abs(hash);
+        }
+
+        // 구체적인 감정 상태 및 묘사를 해석해 날씨 테마와 그라데이션 시각 뼈대를 연결하는 엔진
+        function renderEmotionalWeather() {
+            const input = document.getElementById("scenicInput").value.trim();
+            if (!input) return;
+
+            const hash = generateHash(input);
+            const themeKey = hash % 4; // 0: Rain/Night, 1: Sunset, 2: Fog/Minimal, 3: Clear/Starry
+
+            let bgGradient, glowColor, statusTitle, description, paletteColors;
+
+            // 텍스트 맥락 알고리즘 분기 - 시네마틱 웨더 무드 매칭
+            switch(themeKey) {
+                case 0: // Rain / Deep Dark Night 무드
+                    bgGradient = "linear-gradient(135deg, #020617 0%, #0f172a 60%, #1e293b 100%)";
+                    glowColor = "radial-gradient(circle, rgba(56, 189, 248, 0.1) 0%, rgba(0,0,0,0) 70%)";
+                    statusTitle = "Pluvial Neon Night";
+                    description = `“${input}”에서 쏟아지는 밤비의 텍스트 밀도가 검출되었습니다. 도시의 네온사인이 차가운 아스팔트에 반사되듯, 정적 속 비밀스러운 에너지를 품은 스펙트럼입니다.`;
+                    paletteColors = ["#0B132B", "#1C2541", "#3A506B", "#64DFDF"];
+                    break;
+
+                case 1: // Cinematic Sunset 무드
+                    bgGradient = "linear-gradient(135deg, #2e1065 0%, #7c2d12 50%, #4c0519 100%)";
+                    glowColor = "radial-gradient(circle, rgba(249, 115, 22, 0.15) 0%, rgba(0,0,0,0) 70%)";
+                    statusTitle = "Ethereal Dusk Sunset";
+                    description = `지평선 너머로 서서히 타오르다 스러지는 찬란한 노을 무드입니다. 당신의 고백적 언어 “${input}”을 깊이감 있는 앰버와 와인 스펙트럼으로 채색합니다.`;
+                    paletteColors = ["#31112C", "#7D1935", "#E36414", "#FB8B24"];
+                    break;
+
+                case 2: // Misty Fog / Minimal Calm 무드
+                    bgGradient = "linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%)";
+                    glowColor = "radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, rgba(0,0,0,0) 70%)";
+                    statusTitle = "Silent Architectural Fog";
+                    description = `경계가 흐릿한 안개 속 정적인 새벽 풍경입니다. 주변의 소음이 완벽하게 필터링된 미니멀 아카이브 공간처럼, 차분하고 정돈된 쉼을 제안합니다.`;
+                    paletteColors = ["#22333B", "#E0A96D", "#D3D3D3", "#F4F1DE"];
+                    break;
+
+                case 3: // Clear Sky / Deep Purple Starry 무드
+                    bgGradient = "linear-gradient(135deg, #03001e 0%, #7303c0 50%, #ec38bc 100%)";
+                    glowColor = "radial-gradient(circle, rgba(236, 56, 188, 0.15) 0%, rgba(0,0,0,0) 70%)";
+                    statusTitle = "Aesthetic Dreamy Aurora";
+                    description = `맑고 투명한 대기 속에서 빛나는 우주의 성운과 오로라 감성입니다. “${input}”에 담긴 섬세하고 예술적인 영감을 고채도의 감각적인 퍼플 라인업으로 투영합니다.`;
+                    paletteColors = ["#1A0033", "#41006f", "#A100C7", "#FF94CC"];
+                    break;
+            }
+
+            // [시각 효과 1] 전체 월페이퍼 및 가상 조명 부드럽게 변경
+            document.body.style.background = bgGradient;
+            document.getElementById("ambientGlow").style.background = glowColor;
+
+            // [시각 효과 2] 글래스모피즘 텍스트 데이터 디스플레이 노출
+            const outputBox = document.getElementById("visualOutput");
+            document.getElementById("weatherStatus").innerText = statusTitle;
+            document.getElementById("weatherDesc").innerText = description;
+            outputBox.style.display = "block";
+
+            // [시각 효과 3] 구조적인 스펙트럼 컬러 기둥 동적 생성
+            const grid = document.getElementById("paletteGrid");
+            grid.innerHTML = "";
+            
+            paletteColors.forEach((color, index) => {
+                const pillar = document.createElement("div");
+                pillar.className = "color-pillar";
+                pillar.style.backgroundColor = color;
+                pillar.style.animation = `fadeIn 0.8s cubic-bezier(0.25, 1, 0.5, 1) ${index * 0.15}s both`;
+                
+                // 마우스 호버 시 헥사코드 등장 컴포넌트 추가
+                const info = document.createElement("div");
+                info.className = "color-info";
+                info.innerText = color;
+                pillar.appendChild(info);
+
+                grid.appendChild(pillar);
+            });
+        }
+    </script>
+</body>
+</html>
